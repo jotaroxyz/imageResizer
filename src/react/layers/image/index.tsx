@@ -1,36 +1,15 @@
 import { Flex, Paper, Image as MantineImage, rem, Text } from '@mantine/core';
+import {
+  formatSize,
+  getAspectRatio,
+  getContainedSize,
+  getOrientation,
+} from '../../utils/image';
 import { useFileState } from '../../state';
 import { useIpc } from '../../hooks/useIpc';
 import React from 'react';
 import classes from "./Image.module.css";
 import ResizeInputs from './ResizeInputs';
-
-const gcd = (a: number, b: number): number => b === 0 ? a : gcd(b, a % b);
-
-export const getAspectRatio = (width: number, height: number) => {
-  const divisor = gcd(width, height);
-  return `${width / divisor}:${height / divisor}`;
-};
-
-const getOrientation = (width: number, height: number) => {
-  if (width > height) return "Landscape";
-  if (height > width) return "Portrait";
-  return "Square";
-};
-
-const formatSize = (bytes: number) => {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-};
-
-const getContainedSize = (width: number, height: number, maxSize: number) => {
-  const scale = Math.min(1, maxSize / width, maxSize / height);
-  return {
-    width: Math.round(width * scale),
-    height: Math.round(height * scale),
-  };
-};
 
 const ImageLayer: React.FC = () => {
   const [file, setFile] = useFileState();
@@ -42,12 +21,7 @@ const ImageLayer: React.FC = () => {
     ? getContainedSize(resolution.width, resolution.height, 200)
     : null;
 
-  useIpc<{
-    name: string;
-    type: string;
-    buffer: Uint8Array;
-    path: string
-  }>("react:send-image", (data) => {
+  useIpc("react:send-image", (data) => {
     console.log("got image");
 
     const bytes = new Uint8Array(data.buffer); // copies into a fresh ArrayBuffer-backed Uint8Array

@@ -4,7 +4,7 @@
 
 ## Ownership
 
-- `src/electron/` owns Electron main-process and preload code.
+- `src/electron/` owns Electron main-process and preload code; `src/electron/config.ts` supplies shared development-server settings used by Vite and Electron.
 - `src/react/` owns the renderer, UI state, and declarations for exposed preload APIs.
 
 ## Local Contracts

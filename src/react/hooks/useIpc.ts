@@ -1,21 +1,26 @@
 import React from "react";
+import type { IpcEventChannel, IpcEventPayloads } from "../../electron/types";
 
-export function useIpc<T = any>(channel: string, callback: (data: T) => void) {
+export function useIpc<Channel extends IpcEventChannel>(
+  channel: Channel,
+  callback: (data: IpcEventPayloads[Channel]) => void,
+) {
+  const callbackRef = React.useRef(callback);
+
+  React.useLayoutEffect(() => {
+    callbackRef.current = callback;
+  }, [callback]);
+
   React.useEffect(() => {
     if (!window.ipcRenderer?.on) {
       console.warn("ipcRenderer is not available!");
       return;
     }
 
-    console.log("[useIpc]", channel);
-
-    const handler = (data: T) => {
-      console.log("[useIpc]", data);
-      callback(data);
+    const handler = (data: IpcEventPayloads[Channel]) => {
+      callbackRef.current(data);
     };
 
-    window.ipcRenderer.on(channel, handler);
-
-    return () => window.ipcRenderer.removeAllListeners(channel);
-  }, [channel, callback]);
+    return window.ipcRenderer.on(channel, handler);
+  }, [channel]);
 }

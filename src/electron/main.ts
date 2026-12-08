@@ -1,80 +1,12 @@
-import { app, BrowserWindow, BrowserWindowConstructorOptions, dialog, ipcMain, shell } from "electron";
+import { app, dialog, ipcMain, shell } from "electron";
 import path from "path";
 import fs from "fs/promises";
 import sharp from "sharp";
-import { __dirname, baseDir, isDev } from "./util.js";
-import { ImageInterface } from "./types.js";
+import { devServerUrl } from "./config.js";
+import { createBrowserWindow, rendererPath, windows } from "./windows.js";
+import type { ImageInterface, ResizePayload } from "./types.js";
 
 let image: ImageInterface | null = null;
-
-const windows = {
-  main: null as BrowserWindow | null,
-  image: null as BrowserWindow | null,
-};
-
-const windowIpcReady = new Map<string, boolean>();
-
-interface FilePath {
-  path: string;
-  hash: string;
-}
-
-const createBrowserWindow = async (
-  options: BrowserWindowConstructorOptions,
-  paths: { url: string; file: FilePath; },
-  onReady?: (window: BrowserWindow) => void,
-  onClose?: (window: BrowserWindow) => void
-): Promise<BrowserWindow> => {
-  const window = new BrowserWindow({
-    ...options,
-    resizable: false,
-    frame: false,
-    titleBarStyle: "hidden",
-    backgroundColor: "#010710",
-    show: false, // Don"t show until ready
-    webPreferences: {
-      preload: path.join(__dirname, "preload.cjs"),
-      contextIsolation: true,
-      nodeIntegration: false
-    }
-  });
-
-  window.setMenuBarVisibility(false);
-  window.removeMenu();
-
-  const id = crypto.randomUUID();
-  windowIpcReady.set(id, false);
-
-  if (isDev()) {
-    const url = `${paths.url}?id=${id}`;
-    await window.loadURL(url);
-
-    window.webContents.openDevTools({ mode: "detach" });
-  } else {
-    const fileUrl = new URL(`file://${paths.file.path.replace(/\\/g, "/")}`);
-    fileUrl.hash = `${paths.file.hash}?id=${id}`;
-
-    await window.loadURL(fileUrl.toString());
-  }
-
-  // IPC handlers
-  ipcMain.on(`window:minimize?${id}`, () => window.minimize());
-  ipcMain.on(`window:close?${id}`, () => window.close());
-
-  ipcMain.once(`window:ready?${id}`, (_) => {
-    windowIpcReady.set(id, true);
-    window.show();
-    if (typeof onReady === "function") onReady(window);
-  });
-
-  window.on("close", () => {
-    windowIpcReady.delete(id);
-    window.removeAllListeners();
-    if (typeof onClose === "function") onClose(window);
-  });
-
-  return window;
-}
 
 // Window opener functions
 const openMainWindow = async (): Promise<void> => {
@@ -90,9 +22,9 @@ const openMainWindow = async (): Promise<void> => {
       height: 450,
     },
     {
-      url: "http://localhost:1111/#/home",
+      url: `${devServerUrl}/#/home`,
       file: {
-        path: path.join(baseDir, "dist/react/index.html"),
+        path: rendererPath,
         hash: "home"
       }
     },
@@ -117,9 +49,9 @@ const openFileWindow = async (): Promise<void> => {
       height: 500,
     },
     {
-      url: "http://localhost:1111/#/image",
+      url: `${devServerUrl}/#/image`,
       file: {
-        path: path.join(baseDir, "dist/react/index.html"),
+        path: rendererPath,
         hash: "image"
       }
     },
@@ -161,11 +93,6 @@ ipcMain.handle("app:send-image", async (_, payload: ImageInterface) => {
 
   await openFileWindow();
 });
-
-interface ResizePayload {
-  height: number;
-  width: number;
-}
 
 ipcMain.handle("app:resize-image", async (_, { height, width }: ResizePayload) => {
   if (!image || !windows.image) return;

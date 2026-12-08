@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite'
+import { devServer } from './src/electron/config'
 import react from '@vitejs/plugin-react'
 
 // https://vite.dev/config/
@@ -9,7 +10,7 @@ export default defineConfig({
     outDir: "dist/react"
   },
   server: {
-    port: 1111,
+    ...devServer,
     strictPort: true
   }
 })

@@ -1,7 +1,7 @@
 import { Group, NumberInput, ActionIcon, Button, Stack, Text, rem } from "@mantine/core";
 import { IconLock, IconLockOpen } from "@tabler/icons-react";
 import React from "react";
-import { getAspectRatio } from ".";
+import { getAspectRatio } from "../../utils/image";
 
 interface ResizeInputsProps {
   originalWidth: number;
