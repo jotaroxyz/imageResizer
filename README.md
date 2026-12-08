@@ -9,6 +9,8 @@
 
 # Image Resizer
 
+> **Archived:** This repository is no longer maintained and is kept for reference only. It may contain known bugs, outdated dependencies, and unsupported behavior. No further fixes, releases, security updates, or support should be expected. Use the code and any released binaries at your own risk.
+
 A simple open-source image resizing app, providing a fast, lightweight and offline-first solution for resizing your images right from your desktop.
 
 Refer to [CONTRIBUTING.md](./CONTRIBUTING.md) for contribution guidelines and to see our Contributor License Agreement.\
