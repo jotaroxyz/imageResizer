@@ -4,6 +4,7 @@ import fs from "fs/promises";
 import sharp from "sharp";
 import { devServerUrl } from "./config.js";
 import { createBrowserWindow, rendererPath, windows } from "./windows.js";
+import { validateResizePayload, assertDistinctOutputFile } from "./resizeValidation.js";
 import type { ImageInterface, ResizePayload } from "./types.js";
 
 let image: ImageInterface | null = null;
@@ -97,8 +98,12 @@ ipcMain.handle("app:send-image", async (_, payload: ImageInterface) => {
 ipcMain.handle("app:resize-image", async (_, { height, width }: ResizePayload) => {
   if (!image || !windows.image) return;
 
-  const ext = path.extname(image.path);
-  const baseName = path.basename(image.path, ext);
+  const sourceImage = image;
+  const sourcePath = sourceImage.path;
+  validateResizePayload({ height, width });
+
+  const ext = path.extname(sourcePath);
+  const baseName = path.basename(sourcePath, ext);
   const defaultFileName = `${baseName}@${Math.round(width)}x${Math.round(height)}${ext}`;
 
   const { canceled, filePath } = await dialog.showSaveDialog(windows.image!, {
@@ -114,9 +119,18 @@ ipcMain.handle("app:resize-image", async (_, { height, width }: ResizePayload) =
   if (canceled || !filePath) return;
 
   try {
+    if (image !== sourceImage) {
+      throw new Error("The selected image changed while the save dialog was open. Try again.");
+    }
+
+    await assertDistinctOutputFile(sourcePath, filePath);
     await fs.mkdir(path.dirname(filePath), { recursive: true });
 
-    await sharp(image.path)
+    if (image !== sourceImage) {
+      throw new Error("The selected image changed while the save dialog was open. Try again.");
+    }
+
+    await sharp(sourcePath)
       .resize(Math.round(width), Math.round(height), { fit: "fill" })
       .toFile(filePath);
     

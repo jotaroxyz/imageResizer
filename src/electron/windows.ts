@@ -46,17 +46,26 @@ export const createBrowserWindow = async (
   const id = crypto.randomUUID();
   windowIpcReady.set(id, false);
 
-  // Register before loading the renderer so its readiness message cannot be missed.
-  ipcMain.on(`window:minimize?${id}`, () => window.minimize());
-  ipcMain.on(`window:close?${id}`, () => window.close());
-
-  ipcMain.once(`window:ready?${id}`, () => {
+  const minimizeChannel = `window:minimize?${id}`;
+  const closeChannel = `window:close?${id}`;
+  const readyChannel = `window:ready?${id}`;
+  const minimizeHandler = () => window.minimize();
+  const closeHandler = () => window.close();
+  const readyHandler = () => {
     windowIpcReady.set(id, true);
     window.show();
     onReady?.(window);
-  });
+  };
+
+  // Register before loading the renderer so its readiness message cannot be missed.
+  ipcMain.on(minimizeChannel, minimizeHandler);
+  ipcMain.on(closeChannel, closeHandler);
+  ipcMain.once(readyChannel, readyHandler);
 
   window.on("close", () => {
+    ipcMain.removeListener(minimizeChannel, minimizeHandler);
+    ipcMain.removeListener(closeChannel, closeHandler);
+    ipcMain.removeListener(readyChannel, readyHandler);
     windowIpcReady.delete(id);
     window.removeAllListeners();
     onClose?.(window);

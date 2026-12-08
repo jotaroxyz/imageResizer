@@ -15,6 +15,8 @@ const ResizeInputs: React.FC<ResizeInputsProps> = ({
   const [width, setWidth] = React.useState(originalWidth);
   const [height, setHeight] = React.useState(originalHeight);
   const [squareLocked, setSquareLocked] = React.useState(false);
+  const [isResizing, setIsResizing] = React.useState(false);
+  const [resizeError, setResizeError] = React.useState<string | null>(null);
 
   const emit = (w: number, h: number) => {
     setWidth(w);
@@ -36,6 +38,25 @@ const ResizeInputs: React.FC<ResizeInputsProps> = ({
       emit(h, h);
     } else {
       setHeight(h);
+    }
+  };
+
+  const resizeImage = async () => {
+    if (isResizing) return;
+
+    setIsResizing(true);
+    setResizeError(null);
+
+    try {
+      await window.ipcRenderer.invoke("app:resize-image", { height, width });
+    } catch (error) {
+      setResizeError(
+        error instanceof Error && error.message
+          ? error.message
+          : "Unable to resize image.",
+      );
+    } finally {
+      setIsResizing(false);
     }
   };
 
@@ -109,9 +130,21 @@ const ResizeInputs: React.FC<ResizeInputsProps> = ({
         align="center"
         justify="center"
       >
-        <Button size="sm" variant="light" color="navy.0" c="snow.0" onClick={() => window.ipcRenderer.invoke("app:resize-image", { height, width })}>RESIZE</Button>
+        <Button
+          size="sm"
+          variant="light"
+          color="navy.0"
+          c="snow.0"
+          loading={isResizing}
+          disabled={isResizing || !Number.isSafeInteger(width) || width < 1 || !Number.isSafeInteger(height) || height < 1}
+          onClick={resizeImage}
+        >
+          RESIZE
+        </Button>
         <Button size="sm" variant="light" color="navy.0" c="snow.0" onClick={resetToOriginal}>RESET</Button>
       </Group>
+
+      {resizeError && <Text size="xs" c="red.4" role="alert">{resizeError}</Text>}
 
       <Stack gap={rem(16)}>
         <Stack gap={0}>
