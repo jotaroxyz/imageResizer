@@ -4,12 +4,14 @@
 
 ## Ownership
 
-- `.github/workflows/release.yml` builds and publishes tagged application releases.
+- `.github/workflows/release.yml` builds exact platform artifacts on dedicated runners and publishes one GitHub release with generated notes using the `jotaroxyz` release token.
 
 ## Local Contracts
 
-- The workflow runs for tags matching `v*.*.*` and builds on macOS, Windows, and Ubuntu.
-- Each job checks out the repository, installs Bun and dependencies, then runs `bun run package` with `GITHUB_TOKEN` supplied from `secrets.MY_PERSONAL_TOKEN`.
+- The workflow runs for tags matching `v*.*.*`.
+- Build jobs create, but do not publish, the Linux x86_64 AppImage, macOS arm64 DMG and blockmap, and Windows x64 MSI and portable executable.
+- The release job verifies the five expected assets and the authenticated publisher before creating the release.
+- The release job uses `secrets.MY_PERSONAL_TOKEN`; that token must belong to `jotaroxyz` and have permission to create releases and upload assets.
 
 ## Work Guidance
 

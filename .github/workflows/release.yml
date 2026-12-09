@@ -5,17 +5,27 @@ on:
     tags:
       - "v*.*.*"
 
-jobs:
-  release:
-    name: Build and Release (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    
-    strategy:
-      matrix:
-        os: [macos-latest, windows-latest, ubuntu-latest]
+permissions:
+  contents: read
 
-    permissions:
-      contents: write
+jobs:
+  build:
+    name: Build (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-x86_64
+            os: ubuntu-latest
+            builder_args: --linux --x64
+          - name: mac-arm64
+            os: macos-14
+            builder_args: --mac --arm64
+          - name: win-x64
+            os: windows-latest
+            builder_args: --win --x64
 
     steps:
       - name: Check out git repository
@@ -26,10 +36,98 @@ jobs:
         with:
           bun-version: latest
 
-      - name: Install Dependencies
-        run: bun install
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
 
-      - name: Build and Publish Electron App
-        run: bun run package
+      - name: Build application
+        run: bun run build
+
+      - name: Build distributable without publishing
+        run: bunx electron-builder --config package.js --publish never ${{ matrix.builder_args }}
+
+      - name: Stage Linux release asset
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          mkdir -p release-assets
+          cp package/ImageResizer-linux-x86_64.AppImage release-assets/
+
+      - name: Stage macOS release assets
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          mkdir -p release-assets
+          cp package/ImageResizer-mac-arm64.dmg release-assets/
+          cp package/ImageResizer-mac-arm64.dmg.blockmap release-assets/
+
+      - name: Stage Windows release assets
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release-assets | Out-Null
+          Copy-Item package/ImageResizer-win-x64-installer.msi release-assets/
+          Copy-Item package/ImageResizer-win-x64-portable.exe release-assets/
+
+      - name: Upload build assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-${{ matrix.name }}
+          path: release-assets
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub release
+    runs-on: ubuntu-latest
+    needs: build
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download build assets
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Verify release assets
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          expected=(
+            ImageResizer-linux-x86_64.AppImage
+            ImageResizer-mac-arm64.dmg
+            ImageResizer-mac-arm64.dmg.blockmap
+            ImageResizer-win-x64-installer.msi
+            ImageResizer-win-x64-portable.exe
+          )
+
+          for asset in "${expected[@]}"; do
+            test -f "release-assets/$asset"
+          done
+
+          actual="$(find release-assets -maxdepth 1 -type f -printf '%f\n' | sort)"
+          expected_sorted="$(printf '%s\n' "${expected[@]}" | sort)"
+          test "$actual" = "$expected_sorted"
+
+      - name: Verify release publisher
         env:
-          GITHUB_TOKEN: ${{ secrets.MY_PERSONAL_TOKEN }}
+          GH_TOKEN: ${{ secrets.MY_PERSONAL_TOKEN }}
+        run: |
+          set -euo pipefail
+          login="$(gh api user --jq .login)"
+          test "$login" = "jotaroxyz" || {
+            echo "The release token belongs to '$login', not 'jotaroxyz'."
+            exit 1
+          }
+
+      - name: Create release with generated notes and upload assets
+        env:
+          GH_TOKEN: ${{ secrets.MY_PERSONAL_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --generate-notes \
+            --title "ImageResizer $GITHUB_REF_NAME" \
+            release-assets/*
