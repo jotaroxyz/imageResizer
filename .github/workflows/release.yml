@@ -21,7 +21,7 @@ jobs:
             os: ubuntu-latest
             builder_args: --linux --x64
           - name: mac-arm64
-            os: macos-14
+            os: macos-15
             builder_args: --mac --arm64
           - name: win-x64
             os: windows-latest
